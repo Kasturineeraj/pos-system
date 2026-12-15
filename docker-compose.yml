@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pos_cloud_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pos_cloud
+      POSTGRES_USER: pos_admin
+      POSTGRES_PASSWORD: change_me_in_prod_2026
+      TZ: Asia/Kolkata
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_pos_data:/var/lib/postgresql/data
+      - ./packages/cloud-server/sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pos_admin -d pos_cloud"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  cloud-server:
+    build:
+      context: ./packages/cloud-server
+      dockerfile: Dockerfile
+    container_name: pos_cloud_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://pos_admin:change_me_in_prod_2026@postgres:5432/pos_cloud
+    ports:
+      - "4000:4000"
+
+volumes:
+  pg_pos_data:
